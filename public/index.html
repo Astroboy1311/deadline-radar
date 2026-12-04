@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeadlineRadar · every deadline, planned</title>
+<meta name="description" content="Paste a syllabus, email, job post or notes. DeadlineRadar finds every deadline, checks holidays, plans start dates and exports a calendar, showing each step as it runs.">
+<meta property="og:title" content="DeadlineRadar">
+<meta property="og:description" content="Paste anything. Get every deadline, planned, and watch how it works.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230b1220'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2300c389' stroke-width='1.5' opacity='.5'/%3E%3Cpath d='M16 16 L16 3 A13 13 0 0 1 27 10 Z' fill='%2300c389' opacity='.8'/%3E%3Ccircle cx='21' cy='12' r='2' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=1.0.1">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+  <div class="wrap masthead-inner">
+    <a class="brand" href="/" aria-label="DeadlineRadar home">
+      <span class="radar" aria-hidden="true"><span class="sweep"></span><span class="blip b1"></span><span class="blip b2"></span></span>
+      <span class="brand-name">Deadline<b>Radar</b></span>
+    </a>
+    <nav class="top-links" aria-label="Sections">
+      <a href="#work">How it works</a>
+      <a href="#plan">Plan</a>
+      <a href="#saved">Saved tasks</a>
+      <a href="#runs">Runs</a>
+    </nav>
+    <div class="badges" id="badges" aria-live="polite"></div>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <section class="hero">
+    <h1>Paste anything.<br><span>Get every deadline, planned.</span></h1>
+    <p>Syllabi, email threads, job posts, meeting notes. DeadlineRadar finds every date and the task behind it, checks public holidays, works back the day you should start, and hands you a calendar file. The diagram shows every step the app really takes, how long each one took and how it recovers when something breaks.</p>
+  </section>
+
+  <div class="grid">
+    <!-- 1. Input -->
+    <section class="card input-card" aria-labelledby="h-input">
+      <header class="card-head">
+        <span class="step-no">1</span>
+        <h2 id="h-input">Paste your text</h2>
+      </header>
+      <div class="samples" role="group" aria-label="Try a sample" id="samples"></div>
+      <label class="sr-only" for="text">Text to scan for deadlines</label>
+      <textarea id="text" spellcheck="false" placeholder="Paste a syllabus, an email thread, a job posting or meeting notes…&#10;&#10;e.g. “Problem set 3 due next Friday at 11:59pm. Midterm Oct 14, no extensions.”"></textarea>
+      <div class="meta-row"><span id="charcount">0 / 20,000</span><button type="button" class="link" id="clear">Clear</button></div>
+
+      <div class="settings">
+        <label class="field">
+          <span>Holidays for</span>
+          <select id="country" aria-label="Country for public holidays"></select>
+        </label>
+        <label class="field">
+          <span>Dates like 3/4 mean</span>
+          <select id="dayfirst" aria-label="Numeric date order">
+            <option value="0">Mar 4 (US)</option>
+            <option value="1">3 Apr (UK/EU)</option>
+          </select>
+        </label>
+      </div>
+
+      <fieldset class="chaos" id="chaos">
+        <legend><span class="chaos-title">⚡ Chaos mode</span><span class="chaos-sub">Inject real faults and watch the app recover</span></legend>
+        <label class="toggle"><input type="checkbox" id="chaos-flaky"><span class="switch" aria-hidden="true"></span>
+          <span><b>Flaky network</b><small>The holiday API drops the first two calls. Watch the retries with backoff.</small></span></label>
+        <label class="toggle"><input type="checkbox" id="chaos-outage"><span class="switch" aria-hidden="true"></span>
+          <span><b>Service outage</b><small>The holiday API is down. Watch the fallback to cached data.</small></span></label>
+        <label class="toggle"><input type="checkbox" id="chaos-crash"><span class="switch" aria-hidden="true"></span>
+          <span><b>Crash mid-save</b><small>The process dies halfway through saving. Nothing half-written. Press Resume.</small></span></label>
+      </fieldset>
+
+      <button type="button" class="primary run-btn" id="run"><span class="run-label">Scan &amp; plan</span><kbd>Ctrl ↵</kbd></button>
+      <p class="hint" id="input-error" role="alert"></p>
+    </section>
+
+    <!-- 2. Diagram -->
+    <section class="card work-card" id="work" aria-labelledby="h-work">
+      <header class="card-head">
+        <span class="step-no">2</span>
+        <h2 id="h-work">How it works</h2>
+        <span class="run-status" id="run-status" aria-live="polite">Waiting for a run</span>
+      </header>
+
+      <div class="diagram" id="diagram" aria-label="Architecture diagram: each step of the run, grouped by where it runs"></div>
+      <ol class="step-list" id="step-list" aria-label="Steps of the run"></ol>
+
+      <div class="controls" role="group" aria-label="Replay controls">
+        <button type="button" id="replay" class="secondary" disabled>▶ Replay</button>
+        <button type="button" id="stepfwd" class="ghost" disabled title="Next event">⏭ Step</button>
+        <label class="field inline"><span>Speed</span>
+          <select id="speed">
+            <option value="1400">Slow</option>
+            <option value="700" selected>Easy to follow</option>
+            <option value="250">Fast</option>
+            <option value="real">Real timing</option>
+          </select>
+        </label>
+        <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Replay position" disabled>
+        <button type="button" id="resume" class="warn" hidden>↻ Resume from failed step</button>
+      </div>
+
+      <div class="detail" id="detail" aria-live="polite">
+        <p class="muted">Each box is a real step. Click one after a run to see what it did, how long it took and any errors. Times come from the server, measured while the step ran; nothing is slowed down for show. Use Replay to watch it at human speed.</p>
+      </div>
+
+      <details class="log">
+        <summary>Event log <span id="log-count" class="count"></span></summary>
+        <div class="log-scroll"><table><thead><tr><th>+ms</th><th>Step</th><th>Event</th><th>Detail</th></tr></thead><tbody id="log-body"></tbody></table></div>
+      </details>
+    </section>
+  </div>
+
+  <!-- 3. Plan -->
+  <section class="card plan-card" id="plan" aria-labelledby="h-plan">
+    <header class="card-head">
+      <span class="step-no">3</span>
+      <h2 id="h-plan">Your plan</h2>
+      <a class="primary small" id="ics" href="#" hidden download>⬇ Add to calendar (.ics)</a>
+    </header>
+    <div class="stats" id="stats"></div>
+    <div id="plan-body"><p class="empty">Run a scan to see your plan here: every deadline ranked by urgency, with the day to start, warnings for holidays, weekends and crunch days, and a calendar file.</p></div>
+  </section>
+
+  <div class="grid two">
+    <section class="card" id="saved" aria-labelledby="h-saved">
+      <header class="card-head"><h2 id="h-saved">Saved tasks</h2><span class="muted small-text">Stored in the database, so they're still here after a refresh</span></header>
+      <div class="filters" role="tablist" aria-label="Filter saved tasks">
+        <button type="button" role="tab" aria-selected="true" data-filter="open">Open</button>
+        <button type="button" role="tab" aria-selected="false" data-filter="done">Done</button>
+        <button type="button" role="tab" aria-selected="false" data-filter="all">All</button>
+      </div>
+      <ul class="saved" id="saved-list"></ul>
+    </section>
+
+    <section class="card" id="runs" aria-labelledby="h-runs">
+      <header class="card-head"><h2 id="h-runs">Recent runs</h2><span class="muted small-text">Open any run to replay it</span></header>
+      <ul class="runs" id="runs-list"></ul>
+    </section>
+  </div>
+
+  <section class="card arch" aria-labelledby="h-arch">
+    <header class="card-head"><h2 id="h-arch">Under the hood</h2></header>
+    <div class="arch-grid">
+      <div><h3><i class="dot lane-page"></i>Page</h3><p>Plain HTML, CSS and JavaScript. It reads the server's event stream line by line and redraws the diagram as each event arrives.</p></div>
+      <div><h3><i class="dot lane-server"></i>Server</h3><p>Node.js and Express. Each run is a pipeline of steps. Every step reports <em>started</em>, <em>succeeded</em>, <em>retrying</em>, <em>fallback</em> or <em>failed</em> with its real duration.</p></div>
+      <div><h3><i class="dot lane-database"></i>Database</h3><p>PostgreSQL. The input is saved before any work starts, and each step's output is checkpointed. Tasks are written in one transaction and keyed for de-duplication.</p></div>
+      <div><h3><i class="dot lane-outside"></i>Outside services</h3><p>The Nager.Date public-holiday API (4 s timeout, 3 attempts with exponential backoff, cached for 7 days, falls back to stale cache). There's an optional AI model to tidy titles, which falls back to rules.</p></div>
+    </div>
+    <h3 class="fail-title">When something fails</h3>
+    <ul class="fail-list">
+      <li><b>Slow or flaky service:</b> hard timeouts, then retries with 200 ms → 400 ms backoff.</li>
+      <li><b>Service down:</b> a fallback keeps the run going on cached data, clearly marked as degraded.</li>
+      <li><b>Crash mid-write:</b> the transaction rolls back, so the database never holds half a plan.</li>
+      <li><b>Resume:</b> finished steps are restored from their checkpoints, and only the failed step and those after it run again.</li>
+      <li><b>Re-runs:</b> tasks are upserted by title and date, so running the same text twice never creates duplicates.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot wrap">
+  <p>DeadlineRadar. Built with Node.js, Express and PostgreSQL. Holiday data: <a href="https://date.nager.at" rel="noopener">Nager.Date</a>. Always double-check important deadlines with the source.</p>
+</footer>
+
+<script src="samples.js?v=1.0.1"></script>
+<script src="app.js?v=1.0.1"></script>
+</body>
+</html>
